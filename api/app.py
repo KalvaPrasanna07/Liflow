@@ -66,6 +66,10 @@ class Settings(BaseSettings):
 settings = Settings()
 if settings.database_url.startswith("file:"):
     settings.database_url = "sqlite:///./planner.db"
+elif settings.database_url.startswith("postgres://"):
+    settings.database_url = "postgresql+psycopg2://" + settings.database_url[len("postgres://"):]
+elif settings.database_url.startswith("postgresql://"):
+    settings.database_url = "postgresql+psycopg2://" + settings.database_url[len("postgresql://"):]
 elif not settings.database_url.startswith(("sqlite:", "postgresql:", "mysql:", "mssql:", "oracle")):
     settings.database_url = "sqlite:///./planner.db"
 engine = create_engine(
