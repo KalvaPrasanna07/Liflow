@@ -7,7 +7,7 @@ import {
   Timer, BarChart3, GraduationCap, UserRound, Bell, Menu, Plus, X, LogOut, Trophy
 } from "lucide-react";
 
-const apiUrl = "/api";
+const apiUrl = import.meta.env.VITE_API_URL || "/api";
 type User = { id: string; name: string; email: string };
 
 let refreshInFlight: Promise<string | null> | null = null;
