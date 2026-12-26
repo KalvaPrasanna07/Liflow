@@ -1,0 +1,432 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  profile        UserProfile?
+  sessions       AuthSession[]
+  tasks          Task[]
+  commitments    FixedCommitment[]
+  plans          SchedulePlan[]
+  goals          Goal[]
+  habits         Habit[]
+  moodEntries    MoodEntry[]
+  focusSessions  FocusSession[]
+  achievements   UserAchievement[]
+  pointTransactions PointTransaction[]
+  notifications  Notification[]
+  auditLogs      AuditLog[]
+  exams          Exam[]
+  conversations  AIConversation[]
+  productivityReports ProductivityReport[]
+  productivityProfile ProductivityProfile?
+  externalCalendars ExternalCalendarConnection[]
+}
+
+model UserProfile {
+  id                String  @id @default(cuid())
+  userId            String  @unique
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ageRange          String?
+  occupation        String?
+  wakeTime          String?
+  sleepTime         String?
+  workHours         String?
+  preferredHours    String?
+  breakPreference   String?
+  restDays          String?
+  goals             String?
+  planningStyle     String?
+  timeZone          String  @default("UTC")
+  language          String  @default("en")
+  notificationPrefs String?
+  privacySettings   String?
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model Task {
+  id               String      @id @default(cuid())
+  userId           String
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  description      String?
+  category         String      @default("OTHER")
+  priority         String      @default("MEDIUM")
+  startDate        DateTime?
+  deadline         DateTime?
+  estimatedMinutes Int         @default(30)
+  actualMinutes    Int         @default(0)
+  completed        Boolean     @default(false)
+  recurrence       String?
+  tags             String      @default("[]")
+  notes            String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  completedAt      DateTime?
+  subtasks         Subtask[]
+  history          TaskHistory[]
+  scheduleBlocks   ScheduleBlock[]
+  sharedTasks      SharedTask[]
+  @@index([userId, completed, deadline])
+}
+
+model Subtask {
+  id        String  @id @default(cuid())
+  taskId    String
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title     String
+  completed Boolean @default(false)
+}
+
+model TaskHistory {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+}
+
+model FixedCommitment {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  startAt   DateTime
+  endAt     DateTime
+  location  String?
+  recurring String?
+  createdAt DateTime @default(now())
+  @@index([userId, startAt])
+}
+
+model SchedulePlan {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date      DateTime
+  status    String   @default("ACTIVE")
+  blocks    ScheduleBlock[]
+  changes   ScheduleChangeProposal[]
+  createdAt DateTime @default(now())
+  @@unique([userId, date])
+}
+
+model ScheduleBlock {
+  id        String   @id @default(cuid())
+  planId    String
+  plan      SchedulePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  title     String
+  startAt   DateTime
+  endAt     DateTime
+  type      String   @default("TASK")
+  status    String   @default("PLANNED")
+  @@index([planId, startAt])
+}
+
+model ScheduleChangeProposal {
+  id        String   @id @default(cuid())
+  planId    String
+  plan      SchedulePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  reason    String
+  changes   String
+  accepted  Boolean?
+  createdAt DateTime @default(now())
+}
+
+model Goal {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  targetDate  DateTime?
+  category    String   @default("OTHER")
+  milestoneBased Boolean @default(true)
+  status      String   @default("ACTIVE")
+  progress    Int      @default(0)
+  milestones  GoalMilestone[]
+}
+
+model GoalMilestone {
+  id         String  @id @default(cuid())
+  goalId     String
+  goal       Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title      String
+  description String?
+  completed  Boolean @default(false)
+  dueDate    DateTime?
+}
+
+model Habit {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  frequency   String   @default("DAILY")
+  targetCount Int      @default(1)
+  active      Boolean  @default(true)
+  records     HabitRecord[]
+}
+
+model HabitRecord {
+  id        String   @id @default(cuid())
+  habitId   String
+  habit     Habit    @relation(fields: [habitId], references: [id], onDelete: Cascade)
+  date      DateTime
+  completed Boolean  @default(false)
+  @@unique([habitId, date])
+}
+
+model FocusSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt DateTime
+  endedAt   DateTime?
+  minutes   Int      @default(25)
+  taskId    String?
+  completed Boolean  @default(false)
+  status    String   @default("RUNNING")
+  actualMinutes Int  @default(0)
+  interruptedAt DateTime?
+  targetEndAt DateTime?
+  pausedAt DateTime?
+  pausedRemainingSeconds Int?
+}
+
+model MoodEntry {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mood      Int
+  energy    Int
+  note      String?
+  createdAt DateTime @default(now())
+}
+
+model RewardRule {
+  id     String @id @default(cuid())
+  action String @unique
+  points Int
+}
+
+model PointTransaction {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  points    Int
+  createdAt DateTime @default(now())
+  @@unique([userId, action, createdAt])
+}
+
+model Achievement {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  title       String
+  description String
+  users       UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  earnedAt      DateTime @default(now())
+  @@unique([userId, achievementId])
+}
+
+model ProductivityReport {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  periodStart DateTime
+  periodEnd   DateTime
+  data        String
+  createdAt   DateTime @default(now())
+}
+
+model ProductivityProfile {
+  id                 String @id @default(cuid())
+  userId             String @unique
+  user               User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productiveHours    String @default("[]")
+  averageDuration    Int    @default(30)
+  procrastinationRate Int   @default(0)
+  updatedAt          DateTime @updatedAt
+}
+
+model AIConversation {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String   @default("Planner Assistant")
+  messages  AIMessage[]
+  createdAt DateTime @default(now())
+}
+
+model AIMessage {
+  id             String   @id @default(cuid())
+  conversationId String
+  conversation   AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  toolCalls      String?
+  createdAt      DateTime @default(now())
+}
+
+model Exam {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  examDate      DateTime?
+  syllabusSource String?
+  year Int?
+  stream String?
+  syllabusRetrievalStatus String @default("MANUAL")
+  syllabusRetrievedAt DateTime?
+  syllabusVersion String?
+  subjects      ExamSubject[]
+  mockTests     MockTest[]
+  revision      RevisionSchedule[]
+}
+
+model ExamSubject {
+  id        String @id @default(cuid())
+  examId    String
+  exam      Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+  name      String
+  topics    ExamTopic[]
+}
+
+model ExamTopic {
+  id        String @id @default(cuid())
+  subjectId String
+  subject   ExamSubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title     String
+  progress  Int @default(0)
+  sourceUrl String?
+}
+
+model RevisionSchedule {
+  id        String   @id @default(cuid())
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  topicTitle String
+  dueAt     DateTime
+  completed Boolean  @default(false)
+}
+
+model PracticeRecord {
+  id        String   @id @default(cuid())
+  topicTitle String
+  score     Int
+  maxScore  Int
+  createdAt DateTime @default(now())
+}
+
+model MockTest {
+  id        String   @id @default(cuid())
+  examId    String
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  title     String
+  score     Int?
+  maxScore  Int?
+  takenAt   DateTime?
+}
+
+model SharedPlan {
+  id      String @id @default(cuid())
+  title   String
+  ownerId String
+  members PlanMember[]
+  comments Comment[]
+  tasks   SharedTask[]
+}
+
+model PlanMember {
+  id     String @id @default(cuid())
+  planId String
+  plan   SharedPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  userId String
+  role   String @default("MEMBER")
+  @@unique([planId, userId])
+}
+
+model SharedTask {
+  id     String @id @default(cuid())
+  planId String
+  plan   SharedPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  taskId String
+  task   Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+}
+
+model Comment {
+  id     String @id @default(cuid())
+  planId String
+  plan   SharedPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  userId String
+  content String
+  createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model ExternalCalendarConnection {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String
+  accountName  String?
+  refreshToken String?
+  expiresAt    DateTime?
+  connectedAt  DateTime @default(now())
+  @@unique([userId, provider])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String
+  details   String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}

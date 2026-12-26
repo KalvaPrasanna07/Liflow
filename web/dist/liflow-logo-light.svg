@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 72" role="img" aria-labelledby="title">
+  <title id="title">Liflow</title>
+  <defs>
+    <linearGradient id="blue" x1="12" y1="52" x2="38" y2="8" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5e4bf1"/>
+      <stop offset="1" stop-color="#4ba7ff"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="10" y1="44" x2="58" y2="29" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#20c6dc"/>
+      <stop offset=".42" stop-color="#8d6cf3"/>
+      <stop offset=".75" stop-color="#fc9a72"/>
+      <stop offset="1" stop-color="#ffb57a"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(4 4) scale(.92)">
+    <path d="M20 48C21 30 23 15 31 13C38 11 43 16 43 22C43 29 37 34 31 32C27 31 29 21 33 15" fill="none" stroke="url(#blue)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 48C13 55 8 52 8 47C8 40 16 37 27 40C38 43 44 47 50 43C56 39 57 34 54 30" fill="none" stroke="url(#ribbon)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M52 12L54 16L58 18L54 20L52 24L50 20L46 18L50 16Z" fill="#ffab78"/>
+  </g>
+  <text x="82" y="48" fill="#fff" font-family="DM Sans, Arial, sans-serif" font-size="38" font-weight="800" letter-spacing="-1.5">Liflow</text>
+  <text x="84" y="67" fill="#dbe2ff" font-family="DM Sans, Arial, sans-serif" font-size="13" font-weight="700">Let Your Life Flow Smoothly.</text>
+</svg>
