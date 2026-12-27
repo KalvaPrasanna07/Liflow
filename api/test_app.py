@@ -20,6 +20,21 @@ def disable_external_gemini(monkeypatch):
     monkeypatch.setattr(app_module.settings, "gemini_api_key", "")
 
 
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "https://liflowai.vercel.app"])
+def test_cors_preflight_allows_frontend_origins(origin):
+    response = client.options(
+        "/api/auth/login",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+    assert response.headers["access-control-allow-credentials"] == "true"
+
+
 def register_user(suffix: str):
     response = client.post("/api/auth/register", json={
         "name": f"Test {suffix}",
