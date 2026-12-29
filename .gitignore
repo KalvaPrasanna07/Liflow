@@ -1,0 +1,27 @@
+# Secrets and local environment files
+.neon
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies, caches, and generated build output
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/dist/
+*.py[cod]
+*.tsbuildinfo
+.coverage
+coverage/
+
+# Local databases and credentials
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+
+# Local diagnostic copy of the repository
+/liflow-diagnose-work/

@@ -9,19 +9,21 @@ import urllib.error
 import urllib.request
 from datetime import date, datetime, time, timedelta, timezone
 from html.parser import HTMLParser
+from time import perf_counter
 from typing import Literal, Optional
 from urllib.parse import urljoin, urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import bcrypt
 import jwt
-from fastapi import Depends, FastAPI, HTTPException, Request, status
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings
+from monitoring import record_http_request, record_llm_result, render_metrics
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, and_, create_engine, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship, sessionmaker
@@ -59,6 +61,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = Field(default=12, gt=0, le=60)
+    prometheus_metrics_token: str = ""
 
     model_config = {"env_file": ".env", "extra": "ignore", "env_prefix": ""}
 
@@ -601,6 +604,50 @@ async def security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     return response
+
+
+@app.middleware("http")
+async def prometheus_request_metrics(request: Request, call_next):
+    if request.url.path == "/metrics":
+        return await call_next(request)
+
+    started_at = perf_counter()
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        route = request.scope.get("route")
+        endpoint = getattr(route, "path", "unmatched")
+        record_http_request(
+            request.method,
+            endpoint,
+            status_code,
+            perf_counter() - started_at,
+        )
+
+
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics(request: Request):
+    expected_token = settings.prometheus_metrics_token
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Metrics endpoint is not configured")
+
+    scheme, separator, supplied_token = request.headers.get("authorization", "").partition(" ")
+    if (
+        not separator
+        or scheme.lower() != "bearer"
+        or not secrets.compare_digest(supplied_token, expected_token)
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Metrics authentication required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    body, content_type = render_metrics()
+    return Response(content=body, media_type=content_type)
 
 
 class ScheduleRoutineInput(BaseModel):
@@ -4044,25 +4091,51 @@ def request_gemini_intent(
         },
         method="POST",
     )
+    started_at = perf_counter()
     try:
         with urllib.request.urlopen(request, timeout=settings.gemini_timeout_seconds) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
+        record_llm_result(settings.gemini_model, "failure", perf_counter() - started_at)
         logger.warning("Gemini request returned HTTP %s", error.code)
         return None, "provider_unavailable"
     except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        record_llm_result(settings.gemini_model, "failure", perf_counter() - started_at)
         logger.warning("Gemini returned an invalid response body: %s", type(error).__name__)
         return None, "invalid_response"
     except (urllib.error.URLError, TimeoutError, OSError) as error:
+        record_llm_result(settings.gemini_model, "failure", perf_counter() - started_at)
         logger.warning("Gemini request failed: %s", type(error).__name__)
         return None, "provider_unavailable"
+    usage = payload.get("usageMetadata") if isinstance(payload, dict) else None
+    input_tokens = usage.get("promptTokenCount") if isinstance(usage, dict) else None
+    output_tokens = usage.get("candidatesTokenCount") if isinstance(usage, dict) else None
+    if not isinstance(input_tokens, int) or isinstance(input_tokens, bool) or input_tokens < 0:
+        input_tokens = None
+    if not isinstance(output_tokens, int) or isinstance(output_tokens, bool) or output_tokens < 0:
+        output_tokens = None
     try:
         parts = payload["candidates"][0]["content"]["parts"]
         response_text = "".join(part["text"] for part in parts if isinstance(part.get("text"), str))
-        return GeminiPlannerIntent.model_validate_json(response_text), None
+        intent = GeminiPlannerIntent.model_validate_json(response_text)
     except (KeyError, IndexError, TypeError, ValidationError, json.JSONDecodeError) as error:
+        record_llm_result(
+            settings.gemini_model,
+            "failure",
+            perf_counter() - started_at,
+            input_tokens,
+            output_tokens,
+        )
         logger.warning("Gemini response was unusable: %s", type(error).__name__)
         return None, "invalid_response"
+    record_llm_result(
+        settings.gemini_model,
+        "success",
+        perf_counter() - started_at,
+        input_tokens,
+        output_tokens,
+    )
+    return intent, None
 
 
 def match_active_tasks(user: User, db: Session, requested_title: str):
